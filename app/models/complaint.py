@@ -1,30 +1,35 @@
 from sqlalchemy import Column, Integer, String, Text, DateTime
-from sqlalchemy.sql import func
+from datetime import datetime
 
 from app.database.database import Base
 
 
 class Complaint(Base):
+
     __tablename__ = "complaints"
 
     id = Column(Integer, primary_key=True, index=True)
 
-    customer_name = Column(String(100), nullable=False)
-    email = Column(String(100), nullable=False)
+    complaint_id = Column(String, unique=True, index=True)
 
-    product_name = Column(String(100), nullable=False)
-    batch_number = Column(String(100), nullable=False)
+    customer_name = Column(String)
+    email = Column(String)
 
-    complaint = Column(Text, nullable=False)
+    product_name = Column(String)
+    batch_number = Column(String)
 
-    category = Column(String(100), nullable=True)
-    risk_level = Column(String(50), default="Pending")
-    status = Column(String(50), default="Open")
+    complaint = Column(Text)
 
-    ai_summary = Column(Text, nullable=True)
+    category = Column(String)
+    risk_level = Column(String)
 
-    # NEW FIELDS
-    completeness = Column(Text, nullable=True)
-    capa = Column(Text, nullable=True)
+    ai_summary = Column(Text)
+    completeness = Column(String)
+    capa = Column(Text)
 
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    status = Column(String, default="Open")
+
+    created_at = Column(
+        DateTime,
+        default=datetime.utcnow
+    )

@@ -1,52 +1,36 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from app.database.database import get_db
 from app.models.user import User
-from app.schemas.user import UserCreate, UserLogin, Token
-
-from passlib.context import CryptContext
-from jose import jwt
-from datetime import datetime, timedelta
+from app.schemas.user import UserCreate, Token
+from app.utils.security import (
+    hash_password,
+    verify_password,
+    create_access_token,
+)
 
 router = APIRouter(
     prefix="/auth",
     tags=["Authentication"]
 )
 
-pwd_context = CryptContext(
-    schemes=["bcrypt"],
-    deprecated="auto"
-)
 
-SECRET_KEY = "complaint_ai_secret"
-ALGORITHM = "HS256"
-
-
-def create_token(data: dict):
-    expire = datetime.utcnow() + timedelta(hours=24)
-
-    payload = data.copy()
-    payload.update({"exp": expire})
-
-    return jwt.encode(
-        payload,
-        SECRET_KEY,
-        algorithm=ALGORITHM
-    )
-
-
+# ----------------------------
+# REGISTER
+# ----------------------------
 @router.post("/register")
 def register(
     user: UserCreate,
     db: Session = Depends(get_db)
 ):
 
-    existing = db.query(User).filter(
+    existing_user = db.query(User).filter(
         User.email == user.email
     ).first()
 
-    if existing:
+    if existing_user:
         raise HTTPException(
             status_code=400,
             detail="Email already registered"
@@ -55,7 +39,7 @@ def register(
     new_user = User(
         username=user.username,
         email=user.email,
-        password=pwd_context.hash(user.password),
+        password=hash_password(user.password),
         role="Customer"
     )
 
@@ -64,39 +48,44 @@ def register(
     db.refresh(new_user)
 
     return {
-        "message": "User registered successfully"
+        "message": "User Registered Successfully"
     }
 
 
+# ----------------------------
+# LOGIN (Swagger Compatible)
+# ----------------------------
 @router.post("/login", response_model=Token)
 def login(
-    user: UserLogin,
+    form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db)
 ):
 
-    db_user = db.query(User).filter(
-        User.email == user.email
+    user = db.query(User).filter(
+        User.email == form_data.username
     ).first()
 
-    if not db_user:
+    if not user:
         raise HTTPException(
-            status_code=401,
-            detail="Invalid credentials"
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid Email"
         )
 
-    if not pwd_context.verify(
-        user.password,
-        db_user.password
+    if not verify_password(
+        form_data.password,
+        user.password
     ):
         raise HTTPException(
-            status_code=401,
-            detail="Invalid credentials"
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid Password"
         )
 
-    token = create_token({
-        "user_id": db_user.id,
-        "role": db_user.role
-    })
+    token = create_access_token(
+        {
+            "user_id": user.id,
+            "role": user.role
+        }
+    )
 
     return {
         "access_token": token,
